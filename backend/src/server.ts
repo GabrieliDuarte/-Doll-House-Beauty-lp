@@ -7,7 +7,7 @@ const port = process.env.PORT || 5000
 app.use(express.json())
 
 app.get('/', (_req, res) => {
-    res.json({ message: "API Doll House Beauty Funcionando! 💅✨" })
+    res.json({ message: "API Doll House Beauty Funcionando!" })
 })
 
 app.listen(port, () => {
