@@ -1,1 +1,24 @@
 @import "tailwindcss";
+
+@theme {
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Inter", system-ui, sans-serif;
+
+  --color-doll-black: #000000;
+  --color-doll-surface: #0c0a09;
+  --color-doll-offwhite: #f4f1eb;
+  --color-doll-gold: #d4af37;
+  --color-doll-gray: #78716c;
+}
+
+:root {
+  background-color: #000000;
+  color: #f4f1eb;
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #000000;
+  color: #f4f1eb;
+}
