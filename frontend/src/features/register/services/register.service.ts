@@ -1,10 +1,19 @@
-import type { RegisterData } from "../types/register.types";
+import { api } from "../../../lib/api"; 
 
-export async function registerEmployee(data: RegisterData): Promise<void> {
-  // Simula o tempo de resposta da API
-  await new Promise((resolve) => setTimeout(resolve, 600));
+export interface RegisterData {
+  nome: string;
+  email: string;
+  senha: string;
+  cargo?: string;
+}
 
-  // Simula sucesso no cadastro
-  console.log("Funcionário cadastrado com sucesso (Mock):", data);
-  return;
+export async function registerEmployee(data: RegisterData) {
+  const response = await api.post("/usuarios", {
+    nome: data.nome,
+    email: data.email,
+    senha: data.senha,
+    cargo: data.cargo || "funcionario"
+  });
+
+  return response.data;
 }

@@ -1,20 +1,15 @@
 import axios from "axios";
+import { authStorage } from "../features/auth/storage/auth.storage";
 
 export const api = axios.create({
-  baseURL: "http://localhost:3333", // URL futura do backend
-  headers: {
-    "Content-Type": "application/json",
-  },
+  baseURL: "http://localhost:5000",
 });
 
-// Interceptor para injetar o token automaticamente nas requisições futuras
+
 api.interceptors.request.use((config) => {
-  const sessionData = localStorage.getItem("dollhouse.session");
-  if (sessionData) {
-    const session = JSON.parse(sessionData);
-    if (session?.token) {
-      config.headers.Authorization = `Bearer ${session.token}`;
-    }
+  const token = authStorage.getToken();
+  if (token) {
+    config.headers.Authorization = `Bearer ${token}`;
   }
   return config;
 });

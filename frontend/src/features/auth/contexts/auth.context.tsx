@@ -12,7 +12,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     const savedSession = readSession();
     if (savedSession) {
-      setSession(savedSession);
+      setSession(savedSession as unknown as Session);
     }
   }, []);
 

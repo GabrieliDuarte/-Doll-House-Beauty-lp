@@ -1,23 +1,27 @@
-import type { Session } from "../types/auth.types";
+export const authStorage = {
+  getToken(): string | null {
+    return localStorage.getItem("dollhouse_token");
+  },
+  setToken(token: string): void {
+    localStorage.setItem("dollhouse_token", token);
+  },
+  removeToken(): void {
+    localStorage.removeItem("dollhouse_token");
+  },
+};
 
-const SESSION_KEY = "dollhouse.session";
+export function readSession() {
+  const token = localStorage.getItem("dollhouse_token");
+  if (!token) return null;
+  return { token, user: { name: "Admin" } };
+}
 
-export function readSession(): Session | null {
-  const saved = localStorage.getItem(SESSION_KEY);
-  if (!saved) return null;
-
-  try {
-    return JSON.parse(saved) as Session;
-  } catch {
-    clearSession();
-    return null;
+export function saveSession(session: any) {
+  if (session?.token) {
+    localStorage.setItem("dollhouse_token", session.token);
   }
 }
 
-export function saveSession(session: Session): void {
-  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-}
-
-export function clearSession(): void {
-  localStorage.removeItem(SESSION_KEY);
+export function clearSession() {
+  localStorage.removeItem("dollhouse_token");
 }

@@ -1,12 +1,11 @@
+import { api } from "../../../lib/api"; 
 import type { LoginCredentials, Session } from "../types/auth.types";
 
 export async function login(credentials: LoginCredentials): Promise<Session> {
-  await new Promise((resolve) => setTimeout(resolve, 500));
-
-  return {
-    nome: "Equipe Doll House",
+  const response = await api.post<Session>("/auth/login", {
     email: credentials.email,
-    id_cargo: "admin-jureru",
-    token: "token-jwt-dollhouse-falso",
-  };
+    senha: credentials.senha || credentials.password,
+  });
+
+  return response.data;
 }
