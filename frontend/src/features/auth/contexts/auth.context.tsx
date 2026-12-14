@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useEffect } from "react";
+import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
 import type { Session, AuthContextData, LoginCredentials } from "../types/auth.types";
 import { readSession, saveSession, clearSession } from "../storage/auth.storage";
@@ -6,15 +6,17 @@ import { login as loginService } from "../services/auth.service";
 
 const AuthContext = createContext<AuthContextData | undefined>(undefined);
 
-export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(null);
-
-  useEffect(() => {
+function getInitialSession(): Session | null {
+  try {
     const savedSession = readSession();
-    if (savedSession) {
-      setSession(savedSession as unknown as Session);
-    }
-  }, []);
+    return savedSession ? (savedSession as unknown as Session) : null;
+  } catch {
+    return null;
+  }
+}
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const [session, setSession] = useState<Session | null>(() => getInitialSession());
 
   function handleLoginSuccess(newSession: Session) {
     saveSession(newSession);

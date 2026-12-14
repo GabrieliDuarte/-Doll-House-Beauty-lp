@@ -78,7 +78,7 @@ export default function LoginPage() {
       <div className="flex items-center gap-2 mt-8 text-xs text-stone-400">
         <p>Novo colaborador?</p>
         <Link to="/register" className="text-stone-200 underline font-medium hover:text-white transition-colors">
-          Cadastrar equipa
+          Cadastrar equipe
         </Link>
       </div>
     </div>
