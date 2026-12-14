@@ -18,9 +18,8 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-6">
-        
-          <Botao variante="secundario" onClick={() => {}}>
-            Agendar
+          <Botao variante="secundario" href="http://localhost:5173/login">
+            Administração
           </Botao>
         </div>
       </div>

@@ -7,13 +7,13 @@ export default function RegisterPage() {
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [idCargo, setIdCargo] = useState("colaborador");
+  const [cargo, setCargo] = useState("profissional");
 
   const { mutate: register, isPending, error } = useRegister();
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    register({ nome, email, senha, id_cargo: idCargo });
+    register({ nome, email, senha, cargo });
   }
 
   return (
@@ -30,7 +30,7 @@ export default function RegisterPage() {
 
       <div className="text-center mt-6 mb-10">
         <h1 className="font-serif text-3xl font-normal tracking-tight text-stone-100 mb-2">
-          Registo de Equipa
+          Registo de Equipe
         </h1>
         <p className="text-stone-400 text-sm font-light">Cadastre um novo colaborador no sistema</p>
       </div>
@@ -79,11 +79,12 @@ export default function RegisterPage() {
           <label htmlFor="cargo" className="text-stone-300 text-xs uppercase tracking-wider font-medium">Cargo</label>
           <select
             id="cargo"
-            value={idCargo}
-            onChange={(e) => setIdCargo(e.target.value)}
+            value={cargo}
+            onChange={(e) => setCargo(e.target.value)}
             className="bg-black border border-stone-800 rounded-lg px-4 py-3 text-sm text-stone-100 focus:outline-none focus:border-stone-500 transition-colors"
           >
-            <option value="colaborador">Colaborador / Especialista</option>
+            <option value="profissional">Profissional / Especialista</option>
+            <option value="recepcionista">Recepcionista</option>
             <option value="admin">Administrador / Gerência</option>
           </select>
         </div>

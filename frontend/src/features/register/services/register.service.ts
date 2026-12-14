@@ -1,4 +1,4 @@
-import { api } from "../../../lib/api"; 
+import { api } from "../../../lib/api";
 
 export interface RegisterData {
   nome: string;
@@ -12,7 +12,7 @@ export async function registerEmployee(data: RegisterData) {
     nome: data.nome,
     email: data.email,
     senha: data.senha,
-    cargo: data.cargo || "funcionario"
+    cargo: data.cargo || "profissional",
   });
 
   return response.data;

@@ -1,8 +1,17 @@
 import { useAuth } from "../../auth";
 
+const CARGOS_LABEL: Record<string, string> = {
+  admin: "Administrador",
+  recepcionista: "Recepcionista",
+  profissional: "Profissional / Especialista",
+};
+
 export default function DashboardPage() {
   const { session, signOut } = useAuth();
 
+  const nomeUsuario = session?.nome || "Usuário";
+  const cargoRaw = session?.cargo || session?.id_cargo || "";
+  const cargoLabel = CARGOS_LABEL[cargoRaw] || "Colaborador";
   return (
     <div className="min-h-screen bg-black text-stone-100 p-8">
       {/* Cabeçalho do Painel */}
@@ -18,8 +27,8 @@ export default function DashboardPage() {
 
         <div className="flex items-center gap-6 bg-stone-950 border border-stone-900 px-6 py-3 rounded-xl">
           <div className="flex flex-col text-right">
-            <span className="text-[10px] uppercase tracking-[0.2em] text-stone-400">Colaborador</span>
-            <span className="text-sm text-stone-200 font-medium">{session?.nome || "Administrador"}</span>
+            <span className="text-[10px] uppercase tracking-[0.2em] text-stone-400">{cargoLabel}</span>
+            <span className="text-sm text-stone-200 font-medium">{nomeUsuario}</span>
           </div>
           <button
             onClick={signOut}

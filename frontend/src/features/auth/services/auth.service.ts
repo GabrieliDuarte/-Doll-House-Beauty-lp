@@ -1,11 +1,20 @@
-import { api } from "../../../lib/api"; 
+import { api } from "../../../lib/api";
 import type { LoginCredentials, Session } from "../types/auth.types";
 
 export async function login(credentials: LoginCredentials): Promise<Session> {
-  const response = await api.post<Session>("/auth/login", {
+  const response = await api.post("/auth/login", {
     email: credentials.email,
-    senha: credentials.senha || credentials.password,
+    senha: credentials.senha,
   });
 
-  return response.data;
+  const data = response.data;
+  const userObj = data.user || data.usuario || data;
+
+  return {
+    token: data.token,
+    nome: userObj.nome || "",
+    email: userObj.email || credentials.email,
+    cargo: userObj.cargo || "",
+    id_cargo: userObj.id_cargo || userObj.cargo || "",
+  };
 }

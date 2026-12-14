@@ -9,7 +9,6 @@ export function useRegister() {
   return useMutation({
     mutationFn: (data: RegisterData) => registerEmployee(data),
     onSuccess: () => {
-      // Após cadastrar com sucesso, redireciona para o login
       alert("Cadastro realizado com sucesso! Faça login para continuar.");
       navigate("/login");
     },

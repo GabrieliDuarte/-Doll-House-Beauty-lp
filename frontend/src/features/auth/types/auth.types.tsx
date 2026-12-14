@@ -6,7 +6,8 @@ export interface LoginCredentials {
 export interface Session {
   nome: string;
   email: string;
-  id_cargo: string;
+  cargo?: string;
+  id_cargo?: string;
   token: string;
 }
 
@@ -15,5 +16,5 @@ export interface AuthContextData {
   isAuthenticated: boolean;
   signIn: (credentials: LoginCredentials) => Promise<void>;
   signOut: () => void;
-  handleLoginSuccess: (session: Session) => void; 
+  handleLoginSuccess: (session: Session) => void;
 }
