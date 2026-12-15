@@ -1,25 +1,14 @@
 import { db } from "../database/knex"
 import { intervaloDoDia, montarDataHora, partesNoFusoDoSalao } from "../config/agenda"
 
-export interface ResumoDashboard {
-    servicos: { total: number; ativos: number }
-    estoque: { total: number; ativos: number; baixo: number }
-    agendamentos: { hoje: number; futuros: number; total: number }
-    faturamento: { mes: number; atendimentosMes: number }
-    usuarios: { total: number; equipe: number; profissionais: number; clientes: number }
-}
-
 class DashboardService {
-    async resumo(): Promise<ResumoDashboard> {
+    async resumo() {
         const { data: hoje } = partesNoFusoDoSalao(new Date())
         const { de: inicioHoje, ate: fimHoje } = intervaloDoDia(hoje)
         const inicioMes = montarDataHora(`${hoje.slice(0, 7)}-01`, "00:00")
 
         const [servicos, estoque, agendamentos, faturamento, usuarios] = await Promise.all([
-            db("servicos").first(
-                db.raw("count(*) as total"),
-                db.raw("count(*) filter (where ativo) as ativos")
-            ),
+            db("servicos").first(db.raw("count(*) as total"), db.raw("count(*) filter (where ativo) as ativos")),
             db("estoque").first(
                 db.raw("count(*) as total"),
                 db.raw("count(*) filter (where ativo) as ativos"),
@@ -43,16 +32,11 @@ class DashboardService {
         ])
 
         return {
-            servicos: { total: servicos.total, ativos: servicos.ativos },
-            estoque: { total: estoque.total, ativos: estoque.ativos, baixo: estoque.baixo },
-            agendamentos: { hoje: agendamentos.hoje, futuros: agendamentos.futuros, total: agendamentos.total },
+            servicos,
+            estoque,
+            agendamentos,
             faturamento: { mes: faturamento.mes, atendimentosMes: faturamento.atendimentos },
-            usuarios: {
-                total: usuarios.total,
-                equipe: usuarios.equipe,
-                profissionais: usuarios.profissionais,
-                clientes: usuarios.clientes,
-            },
+            usuarios,
         }
     }
 }

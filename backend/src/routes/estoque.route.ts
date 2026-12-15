@@ -1,12 +1,13 @@
 import { Router } from "express"
 import { estoqueController } from "../controllers/estoque.controller"
-import { ensureRole } from "../middleware/autenticacao"
+import { ensureAdmin, ensureAuth, ensureEquipe } from "../middleware/autenticacao"
 
-// Montado em server.ts já com ensureAuth + equipe
 export const estoqueRoutes = Router()
 
+estoqueRoutes.use(ensureAuth, ensureEquipe)
+
 estoqueRoutes.get("/", estoqueController.getAll)
-estoqueRoutes.post("/", ensureRole("admin"), estoqueController.create)
-estoqueRoutes.put("/:id", ensureRole("admin"), estoqueController.update)
-estoqueRoutes.patch("/:id", ensureRole("admin"), estoqueController.update)
-estoqueRoutes.delete("/:id", ensureRole("admin"), estoqueController.delete)
+estoqueRoutes.post("/", ensureAdmin, estoqueController.create)
+estoqueRoutes.put("/:id", ensureAdmin, estoqueController.update)
+estoqueRoutes.patch("/:id", ensureAdmin, estoqueController.update)
+estoqueRoutes.delete("/:id", ensureAdmin, estoqueController.delete)

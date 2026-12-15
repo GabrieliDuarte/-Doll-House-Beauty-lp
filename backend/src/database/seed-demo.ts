@@ -2,9 +2,6 @@ import "dotenv/config"
 import { db } from "./knex"
 import { hashSenha } from "../services/credenciais"
 
-// Dados de demonstração: procedimentos e especialistas (idempotente).
-// Uso: npm run db:seed:demo
-
 const SERVICOS = [
     { nome: "Corte & Escova", descricao: "Corte personalizado com finalização em escova modelada.", preco: 180, duracao_minutos: 90 },
     { nome: "Coloração Completa", descricao: "Coloração global com produtos profissionais e tratamento pós-química.", preco: 350, duracao_minutos: 120 },

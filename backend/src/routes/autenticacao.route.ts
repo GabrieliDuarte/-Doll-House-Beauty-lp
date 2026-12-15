@@ -1,7 +1,7 @@
 import { Router } from "express"
-import { authController } from "../controllers/autentificacao.controller"
+import { authController } from "../controllers/autenticacao.controller"
 
 export const authRoutes = Router()
 
 authRoutes.post("/login", authController.login)
-authRoutes.post("/register", authController.register) // Cadastro público (somente perfil cliente)
+authRoutes.post("/register", authController.register)

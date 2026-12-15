@@ -1,8 +1,10 @@
 import { Router } from "express"
 import { anamnesesController } from "../controllers/anamnese.controller"
+import { ensureAuth, ensureEquipe } from "../middleware/autenticacao"
 
 export const anamnesesRoutes = Router()
-// Montado em server.ts já com ensureAuth + equipe
+
+anamnesesRoutes.use(ensureAuth, ensureEquipe)
 
 anamnesesRoutes.get("/", anamnesesController.getAll)
 anamnesesRoutes.get("/cliente/:cliente_id", anamnesesController.getByCliente)

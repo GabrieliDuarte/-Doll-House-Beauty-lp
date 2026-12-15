@@ -1,43 +1,51 @@
-import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
-import { LoginPage, RegisterPage, CARGOS_EQUIPE, getHomePath, useAuth } from "../features/auth";
-import { AdminDashboardPage } from "../features/admin";
-import { ClientePage } from "../features/cliente";
-import { AgendarPage } from "../features/agendamentos";
-import { PrivateRoute, PublicOnlyRoute } from "./private-route";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router-dom"
+import { CARGOS_EQUIPE, getHomePath, useAuth, type Cargo } from "../features/auth/sessao"
+import { LoginPage } from "../features/auth/LoginPage"
+import { RegisterPage } from "../features/auth/RegisterPage"
+import { ClientePage } from "../features/cliente/ClientePage"
+import { AgendarPage } from "../features/agendamentos/AgendarPage"
+import { AdminPage } from "../features/admin/AdminPage"
 
-function HomeRedirect() {
-  const { session } = useAuth();
-  return <Navigate to={session ? getHomePath(session.cargo) : "/login"} replace />;
+function RotaPrivada({ perfis }: { perfis?: Cargo[] }) {
+  const { session } = useAuth()
+  if (!session) return <Navigate to="/login" replace />
+  if (perfis && !perfis.includes(session.cargo)) return <Navigate to={getHomePath(session.cargo)} replace />
+  return <Outlet />
+}
+
+function RotaPublica() {
+  const { session } = useAuth()
+  return session ? <Navigate to={getHomePath(session.cargo)} replace /> : <Outlet />
+}
+
+function Inicio() {
+  const { session } = useAuth()
+  return <Navigate to={session ? getHomePath(session.cargo) : "/login"} replace />
 }
 
 export function AppRoutes() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Rotas Públicas (redirecionam se já estiver logado) */}
-        <Route element={<PublicOnlyRoute />}>
+        <Route element={<RotaPublica />}>
           <Route path="/login" element={<LoginPage />} />
           <Route path="/register" element={<RegisterPage />} />
         </Route>
 
-        {/* Área do Cliente */}
-        <Route element={<PrivateRoute allowedRoles={["cliente"]} />}>
+        <Route element={<RotaPrivada perfis={["cliente"]} />}>
           <Route path="/cliente" element={<ClientePage />} />
         </Route>
 
-        {/* Novo agendamento: cliente agenda para si; equipe escolhe a cliente */}
-        <Route element={<PrivateRoute />}>
+        <Route element={<RotaPrivada />}>
           <Route path="/agendar" element={<AgendarPage />} />
         </Route>
 
-        {/* Painel da Equipe */}
-        <Route element={<PrivateRoute allowedRoles={CARGOS_EQUIPE} />}>
-          <Route path="/dashboard" element={<AdminDashboardPage />} />
+        <Route element={<RotaPrivada perfis={CARGOS_EQUIPE} />}>
+          <Route path="/dashboard" element={<AdminPage />} />
         </Route>
 
-        {/* Redirecionamento padrão */}
-        <Route path="*" element={<HomeRedirect />} />
+        <Route path="*" element={<Inicio />} />
       </Routes>
     </BrowserRouter>
-  );
+  )
 }

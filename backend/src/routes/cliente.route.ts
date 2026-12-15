@@ -1,11 +1,14 @@
 import { Router } from "express"
 import { clientesController } from "../controllers/cliente.controller"
+import { ensureAuth, ensureEquipe } from "../middleware/autenticacao"
 
-export const clientesRouter = Router()
+export const clientesRoutes = Router()
 
-clientesRouter.get("/", clientesController.getAll)
-clientesRouter.post("/", clientesController.create)
-clientesRouter.get("/:id", clientesController.getById)
-clientesRouter.patch("/:id", clientesController.update)
-clientesRouter.put("/:id", clientesController.update)
-clientesRouter.delete("/:id", clientesController.delete)
+clientesRoutes.use(ensureAuth, ensureEquipe)
+
+clientesRoutes.get("/", clientesController.getAll)
+clientesRoutes.post("/", clientesController.create)
+clientesRoutes.get("/:id", clientesController.getById)
+clientesRoutes.patch("/:id", clientesController.update)
+clientesRoutes.put("/:id", clientesController.update)
+clientesRoutes.delete("/:id", clientesController.delete)

@@ -1,9 +1,10 @@
-import { usuarioRepository, UsuarioPublico } from "../repositories/usuario.repository"
-import { garantirEmailLivre, hashSenha, validarSenha } from "./credenciais"
-import { CARGOS_EQUIPE, IUsuario, TipoUsuario } from "../types/user"
+import { usuarioRepository } from "../repositories/usuario.repository"
 import { AppError } from "../errors/app-error"
+import { exigirAlgumCampo } from "../utils/campos"
+import { garantirEmailLivre, hashSenha, validarSenha } from "./credenciais"
+import { AtualizarUsuario, CARGOS_EQUIPE, IUsuario, TipoUsuario, TODOS_CARGOS, UsuarioPublico } from "../types/user"
 
-export interface RegistrarUsuarioInput {
+export interface NovoMembroInput {
     nome: string
     email: string
     senha: string
@@ -11,19 +12,16 @@ export interface RegistrarUsuarioInput {
     telefone?: string
 }
 
-export interface AtualizarUsuarioInput {
-    nome?: string
-    telefone?: string
-    cargo?: TipoUsuario
-    ativo?: boolean
-}
-
-const TODOS_CARGOS: TipoUsuario[] = [...CARGOS_EQUIPE, "cliente"]
-
 class UsuarioService {
-    // Cadastro de equipe — exclusivo do admin (ver usuario.route.ts).
-    // Clientes se cadastram por POST /auth/register.
-    async create(dados: RegistrarUsuarioInput): Promise<UsuarioPublico> {
+    async getAll(): Promise<UsuarioPublico[]> {
+        return usuarioRepository.getAll()
+    }
+
+    async getProfissionaisAtivos(): Promise<Pick<IUsuario, "id" | "nome">[]> {
+        return usuarioRepository.getProfissionaisAtivos()
+    }
+
+    async create(dados: NovoMembroInput): Promise<UsuarioPublico> {
         const cargo = dados.cargo || "profissional"
 
         if (!CARGOS_EQUIPE.includes(cargo)) {
@@ -31,54 +29,40 @@ class UsuarioService {
         }
         validarSenha(dados.senha)
         const email = await garantirEmailLivre(dados.email)
-        const senha_hash = await hashSenha(dados.senha)
 
         return usuarioRepository.create({
-            nome: dados.nome.trim(),
+            nome: String(dados.nome).trim(),
             email,
-            senha_hash,
+            senha_hash: await hashSenha(dados.senha),
             cargo,
-            telefone: dados.telefone?.trim() || undefined,
+            telefone: dados.telefone ? String(dados.telefone).trim() || undefined : undefined,
         })
     }
 
-    async getProfissionaisAtivos(): Promise<Pick<IUsuario, "id" | "nome">[]> {
-        return usuarioRepository.getProfissionaisAtivos()
-    }
+    async update(id: string, body: Record<string, unknown>, adminId: string): Promise<UsuarioPublico> {
+        const dados: AtualizarUsuario = {}
 
-    async getAll(): Promise<UsuarioPublico[]> {
-        return usuarioRepository.getAll()
-    }
-
-    async update(id: string, dados: AtualizarUsuarioInput, adminId: string): Promise<UsuarioPublico> {
-        const alteracoes: Partial<Pick<IUsuario, "nome" | "telefone" | "cargo" | "ativo">> = {}
-
-        if (dados.nome !== undefined) {
-            if (!String(dados.nome).trim()) throw new AppError("O nome é obrigatório.")
-            alteracoes.nome = String(dados.nome).trim()
+        if (body.nome !== undefined) {
+            dados.nome = String(body.nome).trim()
+            if (!dados.nome) throw new AppError("O nome é obrigatório.")
         }
-        if (dados.telefone !== undefined) alteracoes.telefone = String(dados.telefone).trim()
-        if (dados.cargo !== undefined) {
-            if (!TODOS_CARGOS.includes(dados.cargo)) {
+        if (body.telefone !== undefined) dados.telefone = String(body.telefone).trim()
+        if (body.cargo !== undefined) {
+            if (!TODOS_CARGOS.includes(body.cargo as TipoUsuario)) {
                 throw new AppError("Perfil inválido. Use: cliente, profissional, recepcionista ou admin.")
             }
-            alteracoes.cargo = dados.cargo
+            dados.cargo = body.cargo as TipoUsuario
         }
-        if (dados.ativo !== undefined) alteracoes.ativo = Boolean(dados.ativo)
+        if (body.ativo !== undefined) dados.ativo = Boolean(body.ativo)
 
-        if (Object.keys(alteracoes).length === 0) {
-            throw new AppError("Nenhum campo válido para atualizar.")
-        }
+        exigirAlgumCampo(dados)
 
-        // O admin não pode se trancar fora do sistema
-        if (id === adminId && ((alteracoes.cargo && alteracoes.cargo !== "admin") || alteracoes.ativo === false)) {
+        if (id === adminId && ((dados.cargo && dados.cargo !== "admin") || dados.ativo === false)) {
             throw new AppError("Você não pode remover o seu próprio acesso de administrador.", 403)
         }
 
-        const atualizado = await usuarioRepository.update(id, alteracoes)
-        if (!atualizado) {
-            throw new AppError("Usuário não encontrado.", 404)
-        }
+        const atualizado = await usuarioRepository.update(id, dados)
+        if (!atualizado) throw new AppError("Usuário não encontrado.", 404)
         return atualizado
     }
 
@@ -86,19 +70,14 @@ class UsuarioService {
         if (id === adminId) {
             throw new AppError("Você não pode excluir a sua própria conta.", 403)
         }
-
-        // Agendamentos, comandas e anamneses seriam apagados em cascata
         if (await usuarioRepository.temVinculos(id)) {
             throw new AppError(
                 "Esta pessoa tem atendimentos, comandas ou anamneses no histórico. Inative em vez de excluir.",
                 409
             )
         }
-
         const removido = await usuarioRepository.delete(id)
-        if (!removido) {
-            throw new AppError("Usuário não encontrado.", 404)
-        }
+        if (!removido) throw new AppError("Usuário não encontrado.", 404)
     }
 }
 

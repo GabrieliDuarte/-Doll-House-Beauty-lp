@@ -1,7 +1,9 @@
 import { Router } from "express"
 import { dashboardController } from "../controllers/dashboard.controller"
+import { ensureAuth, ensureEquipe } from "../middleware/autenticacao"
 
-// Montado em server.ts já com ensureAuth + equipe
 export const dashboardRoutes = Router()
+
+dashboardRoutes.use(ensureAuth, ensureEquipe)
 
 dashboardRoutes.get("/resumo", dashboardController.resumo)

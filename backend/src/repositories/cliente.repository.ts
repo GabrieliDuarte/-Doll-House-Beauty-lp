@@ -1,36 +1,31 @@
-import { db } from "../database/knex.js"
+import { db } from "../database/knex"
 import { ICliente, ICriarClienteDTO } from "../types/cliente"
 
 class ClienteRepository {
     async getAll(): Promise<ICliente[]> {
-        const clientes = await db<ICliente>("clientes").select("*")
-        return clientes
+        return db<ICliente>("clientes").select("*").orderBy("nome", "asc")
     }
 
     async getById(id: string): Promise<ICliente | undefined> {
-        const [cliente] = await db<ICliente>("clientes").where({ id }).select("*")
-        return cliente
+        return db<ICliente>("clientes").where({ id }).first()
     }
 
     async create(dados: ICriarClienteDTO): Promise<ICliente> {
-        const [clienteCriado] = await db<ICliente>("clientes").insert(dados).returning("*")
-        if (!clienteCriado) {
-            throw new Error("O db não retornou cliente cadastrado")
-        }
-        return clienteCriado
+        const [criado] = await db<ICliente>("clientes").insert(dados).returning("*")
+        return criado
     }
 
     async update(id: string, dados: Partial<ICriarClienteDTO>): Promise<ICliente | undefined> {
-        const [clienteAtualizado] = await db<ICliente>("clientes")
+        const [atualizado] = await db<ICliente>("clientes")
             .where({ id })
-            .update({ ...dados, atualizado_em: new Date() })
+            .update({ ...dados, atualizado_em: db.fn.now() })
             .returning("*")
-        return clienteAtualizado
+        return atualizado
     }
 
     async delete(id: string): Promise<ICliente | undefined> {
-        const [clienteDeletado] = await db<ICliente>("clientes").where({ id }).delete().returning("*")
-        return clienteDeletado
+        const [deletado] = await db<ICliente>("clientes").where({ id }).delete().returning("*")
+        return deletado
     }
 }
 

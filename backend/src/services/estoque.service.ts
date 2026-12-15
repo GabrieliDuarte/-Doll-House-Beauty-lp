@@ -1,73 +1,66 @@
 import { estoqueRepository } from "../repositories/estoque.repository"
-import { IItemEstoque, CreateEstoqueRepoDTO, UpdateEstoqueRepoDTO } from "../types/estoque"
 import { AppError } from "../errors/app-error"
+import { exigirAlgumCampo } from "../utils/campos"
+import { CategoriaEstoque, CriarItemEstoque, IItemEstoque } from "../types/estoque"
 
-const CATEGORIAS_VALIDAS = ["interno", "revenda"]
+const CATEGORIAS: CategoriaEstoque[] = ["interno", "revenda"]
 
-// Valida e filtra os campos aceitos de um produto (criação exige os obrigatórios)
-export function validarProduto(body: Record<string, unknown>, parcial: boolean): UpdateEstoqueRepoDTO {
-    const dados: UpdateEstoqueRepoDTO = {}
+function validarProduto(body: Record<string, unknown>): Partial<CriarItemEstoque> {
+    const dados: Partial<CriarItemEstoque> = {}
 
     if (body.nome !== undefined) {
-        const nome = String(body.nome).trim()
-        if (!nome) throw new AppError("O nome do produto é obrigatório.")
-        dados.nome = nome
+        dados.nome = String(body.nome).trim()
+        if (!dados.nome) throw new AppError("O nome do produto é obrigatório.")
     }
     if (body.categoria !== undefined) {
-        if (!CATEGORIAS_VALIDAS.includes(String(body.categoria))) {
+        if (!CATEGORIAS.includes(body.categoria as CategoriaEstoque)) {
             throw new AppError("Categoria inválida. Use 'interno' ou 'revenda'.")
         }
-        dados.categoria = body.categoria as UpdateEstoqueRepoDTO["categoria"]
+        dados.categoria = body.categoria as CategoriaEstoque
     }
     for (const campo of ["quantidade", "quantidade_minima"] as const) {
         if (body[campo] !== undefined) {
-            const valor = Number(body[campo])
-            if (!Number.isInteger(valor) || valor < 0) throw new AppError("Quantidades devem ser números inteiros positivos.")
-            dados[campo] = valor
+            dados[campo] = Number(body[campo])
+            if (!Number.isInteger(dados[campo]) || dados[campo] < 0) {
+                throw new AppError("Quantidades devem ser números inteiros positivos.")
+            }
         }
     }
     if (body.preco_unitario !== undefined) {
-        const preco = Number(body.preco_unitario)
-        if (!Number.isFinite(preco) || preco < 0) throw new AppError("Preço unitário inválido.")
-        dados.preco_unitario = preco
+        dados.preco_unitario = Number(body.preco_unitario)
+        if (!Number.isFinite(dados.preco_unitario) || dados.preco_unitario < 0) {
+            throw new AppError("Preço unitário inválido.")
+        }
     }
     if (body.ativo !== undefined) dados.ativo = Boolean(body.ativo)
 
-    if (!parcial && (!dados.nome || !dados.categoria || dados.preco_unitario === undefined)) {
-        throw new AppError("Nome, categoria e preço unitário são obrigatórios.")
-    }
-    if (parcial && Object.keys(dados).length === 0) {
-        throw new AppError("Nenhum campo válido para atualizar.")
-    }
     return dados
 }
 
-const naoEncontrado = () => new AppError("Item de estoque não encontrado.", 404)
-
 class EstoqueService {
-    async create(dados: CreateEstoqueRepoDTO): Promise<IItemEstoque> {
-        return estoqueRepository.create(dados)
-    }
-
     async getAll(): Promise<IItemEstoque[]> {
         return estoqueRepository.getAll()
     }
 
-    async getById(id: string): Promise<IItemEstoque> {
-        const item = await estoqueRepository.getById(id)
-        if (!item) throw naoEncontrado()
-        return item
+    async create(body: Record<string, unknown>): Promise<IItemEstoque> {
+        const dados = validarProduto(body)
+        if (!dados.nome || !dados.categoria || dados.preco_unitario === undefined) {
+            throw new AppError("Nome, categoria e preço unitário são obrigatórios.")
+        }
+        return estoqueRepository.create(dados as CriarItemEstoque)
     }
 
-    async update(id: string, dados: UpdateEstoqueRepoDTO): Promise<IItemEstoque> {
+    async update(id: string, body: Record<string, unknown>): Promise<IItemEstoque> {
+        const dados = validarProduto(body)
+        exigirAlgumCampo(dados)
         const item = await estoqueRepository.update(id, dados)
-        if (!item) throw naoEncontrado()
+        if (!item) throw new AppError("Item de estoque não encontrado.", 404)
         return item
     }
 
     async delete(id: string): Promise<IItemEstoque> {
         const item = await estoqueRepository.delete(id)
-        if (!item) throw naoEncontrado()
+        if (!item) throw new AppError("Item de estoque não encontrado.", 404)
         return item
     }
 }

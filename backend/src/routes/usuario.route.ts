@@ -1,14 +1,13 @@
 import { Router } from "express"
 import { usuariosController } from "../controllers/usuario.controller"
-import { ensureAuth, ensureRole, somenteAdmin } from "../middleware/autenticacao"
-import { CARGOS_EQUIPE } from "../types/user"
+import { ensureAdmin, ensureAuth, ensureEquipe } from "../middleware/autenticacao"
 
 export const usuariosRoutes = Router()
 
-usuariosRoutes.get("/profissionais", ensureAuth, usuariosController.getProfissionais) // qualquer usuário logado
-usuariosRoutes.get("/", ensureAuth, ensureRole(...CARGOS_EQUIPE), usuariosController.getAll)
+usuariosRoutes.use(ensureAuth)
 
-// Gestão de usuários: somente admin. (Clientes se cadastram por POST /auth/register)
-usuariosRoutes.post("/", ...somenteAdmin, usuariosController.create)
-usuariosRoutes.patch("/:id", ...somenteAdmin, usuariosController.update)
-usuariosRoutes.delete("/:id", ...somenteAdmin, usuariosController.delete)
+usuariosRoutes.get("/profissionais", usuariosController.getProfissionais)
+usuariosRoutes.get("/", ensureEquipe, usuariosController.getAll)
+usuariosRoutes.post("/", ensureAdmin, usuariosController.create)
+usuariosRoutes.patch("/:id", ensureAdmin, usuariosController.update)
+usuariosRoutes.delete("/:id", ensureAdmin, usuariosController.delete)

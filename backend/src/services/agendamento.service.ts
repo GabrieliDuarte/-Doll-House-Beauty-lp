@@ -1,31 +1,22 @@
 import { db } from "../database/knex"
+import { agendamentoRepository, Ocupacao } from "../repositories/agendamento.repository"
+import { AppError } from "../errors/app-error"
+import { exigirAlgumCampo } from "../utils/campos"
+import { JwtPayLoad } from "../middleware/autenticacao"
+import { AGENDA, GRADE_DE_HORARIOS, MINUTOS, horaParaMinutos, intervaloDoDia, montarDataHora, partesNoFusoDoSalao } from "../config/agenda"
+import { COMISSAO_PERCENTUAL, METODOS_PAGAMENTO } from "../config/financeiro"
+import { IComanda, MetodoPagamento } from "../types/comanda"
 import {
-    agendamentoRepository,
     AtualizarAgendamento,
-    Ocupacao,
-} from "../repositories/agendamento.repository"
-import {
     IAgendamento,
     IAgendamentoDetalhado,
     IFiltroAgendamentos,
+    STATUS_AGENDAMENTO,
     StatusAgendamento,
 } from "../types/agendamento"
-import { JwtPayLoad } from "../middleware/autenticacao"
-import { AppError } from "../errors/app-error"
-import {
-    AGENDA,
-    GRADE_DE_HORARIOS,
-    MINUTOS,
-    horaParaMinutos,
-    intervaloDoDia,
-    montarDataHora,
-    partesNoFusoDoSalao,
-} from "../config/agenda"
-import { COMISSAO_PERCENTUAL, METODOS_PAGAMENTO } from "../config/financeiro"
-import { IComanda, MetodoPagamento } from "../types/comanda"
 
 export interface CriarAgendamentoInput {
-    cliente_id?: string // obrigatório quando a equipe agenda para um cliente
+    cliente_id?: string
     profissional_id: string
     servico_ids: string[]
     data_hora: string
@@ -33,12 +24,7 @@ export interface CriarAgendamentoInput {
     status?: StatusAgendamento
 }
 
-export interface HorarioDisponivel {
-    hora: string
-    disponivel: boolean
-}
-
-const STATUS_CANCELAVEIS: StatusAgendamento[] = ["pendente", "confirmado"]
+const STATUS_EM_ABERTO: StatusAgendamento[] = ["pendente", "confirmado"]
 const STATUS_LABEL: Record<StatusAgendamento, string> = {
     pendente: "pendente",
     confirmado: "confirmado",
@@ -46,18 +32,35 @@ const STATUS_LABEL: Record<StatusAgendamento, string> = {
     cancelado: "cancelado",
 }
 
+export function validarStatus(status: unknown): void {
+    if (status !== undefined && !STATUS_AGENDAMENTO.includes(status as StatusAgendamento)) {
+        throw new AppError(`Status inválido. Use: ${STATUS_AGENDAMENTO.join(", ")}.`)
+    }
+}
+
+function garantirEmAberto(status: StatusAgendamento): void {
+    if (!STATUS_EM_ABERTO.includes(status)) {
+        throw new AppError(`Este agendamento já está ${STATUS_LABEL[status]}.`)
+    }
+}
+
 function haConflito(inicio: Date, duracaoMinutos: number, ocupacoes: Ocupacao[]): boolean {
-    const fim = inicio.getTime() + duracaoMinutos * 60_000
+    const comeco = inicio.getTime()
+    const fim = comeco + duracaoMinutos * 60_000
     return ocupacoes.some((o) => {
         const oInicio = o.inicio.getTime()
-        const oFim = oInicio + o.duracao_minutos * 60_000
-        return inicio.getTime() < oFim && oInicio < fim
+        return comeco < oInicio + o.duracao_minutos * 60_000 && oInicio < fim
     })
 }
 
+async function detalhado(id: string): Promise<IAgendamentoDetalhado> {
+    const agendamento = await agendamentoRepository.getDetalhadoById(id)
+    if (!agendamento) throw new AppError("Agendamento não encontrado.", 404)
+    return agendamento
+}
+
 class AgendamentoService {
-    // Grade de horários do dia, marcando os que não cabem na agenda do profissional
-    async disponibilidade(profissional_id: string, data: string, duracao: number): Promise<HorarioDisponivel[]> {
+    async disponibilidade(profissional_id: string, data: string, duracao: number) {
         if (!/^\d{4}-\d{2}-\d{2}$/.test(data)) {
             throw new AppError("Data inválida. Use o formato AAAA-MM-DD.")
         }
@@ -65,6 +68,7 @@ class AgendamentoService {
         const { de, ate } = intervaloDoDia(data)
         const ocupacoes = await agendamentoRepository.ocupacoes(profissional_id, de, ate)
         const agora = Date.now()
+
         return GRADE_DE_HORARIOS.map((hora) => {
             const inicio = montarDataHora(data, hora)
             const disponivel =
@@ -76,16 +80,15 @@ class AgendamentoService {
     }
 
     async create(input: CriarAgendamentoInput, usuario: JwtPayLoad): Promise<IAgendamentoDetalhado> {
-        // Cliente sempre agenda para si mesmo; a equipe informa o cliente_id
-        let cliente_id = input.cliente_id
-        if (usuario.cargo === "cliente") {
-            cliente_id = await agendamentoRepository.getClienteIdPorUsuario(usuario.id)
-            if (!cliente_id) {
-                throw new AppError("Sua ficha de cliente não foi encontrada. Procure a recepção.", 400)
-            }
-        }
+        const cliente_id =
+            usuario.cargo === "cliente" ? await agendamentoRepository.getClienteIdPorUsuario(usuario.id) : input.cliente_id
+
         if (!cliente_id) {
-            throw new AppError("cliente_id é obrigatório.")
+            throw new AppError(
+                usuario.cargo === "cliente"
+                    ? "Sua ficha de cliente não foi encontrada. Procure a recepção."
+                    : "cliente_id é obrigatório."
+            )
         }
 
         const servicoIds = [...new Set(input.servico_ids)]
@@ -102,19 +105,11 @@ class AgendamentoService {
         }
 
         const { data, minutos } = partesNoFusoDoSalao(dataHora)
-        if (
-            minutos < MINUTOS.primeiro ||
-            minutos > MINUTOS.ultimo ||
-            minutos % AGENDA.intervaloMinutos !== 0
-        ) {
-            throw new AppError(
-                `Horário fora da agenda do salão (${AGENDA.primeiroHorario} às ${AGENDA.ultimoHorario}).`
-            )
+        if (minutos < MINUTOS.primeiro || minutos > MINUTOS.ultimo || minutos % AGENDA.intervaloMinutos !== 0) {
+            throw new AppError(`Horário fora da agenda do salão (${AGENDA.primeiroHorario} às ${AGENDA.ultimoHorario}).`)
         }
 
         const id = await db.transaction(async (trx) => {
-            // Trava a linha do profissional: dois agendamentos simultâneos
-            // para a mesma pessoa são processados um de cada vez.
             const profissional = await trx("usuarios")
                 .where({ id: input.profissional_id })
                 .forUpdate()
@@ -124,7 +119,7 @@ class AgendamentoService {
                 throw new AppError("Profissional não encontrada ou indisponível.", 404)
             }
 
-            const servicos = await trx("servicos").whereIn("id", servicoIds).select("*")
+            const servicos = await trx("servicos").whereIn("id", servicoIds).select("id", "nome", "preco", "duracao_minutos", "ativo")
             if (servicos.length !== servicoIds.length || servicos.some((s) => s.ativo === false)) {
                 throw new AppError("Um ou mais procedimentos não estão disponíveis.")
             }
@@ -144,7 +139,7 @@ class AgendamentoService {
 
             return agendamentoRepository.criar(
                 {
-                    cliente_id: cliente_id!,
+                    cliente_id,
                     profissional_id: input.profissional_id,
                     data_hora: dataHora,
                     status: input.status ?? "confirmado",
@@ -155,25 +150,21 @@ class AgendamentoService {
             )
         })
 
-        return (await agendamentoRepository.getDetalhadoById(id))!
+        return detalhado(id)
     }
 
     async listar(filtro: IFiltroAgendamentos = {}): Promise<IAgendamentoDetalhado[]> {
         return agendamentoRepository.listar(filtro)
     }
 
-    // Agendamentos do cliente logado (todo o histórico)
     async listarDoUsuarioCliente(usuario_id: string): Promise<IAgendamentoDetalhado[]> {
         const cliente_id = await agendamentoRepository.getClienteIdPorUsuario(usuario_id)
-        if (!cliente_id) return []
-        return agendamentoRepository.listar({ cliente_id })
+        return cliente_id ? agendamentoRepository.listar({ cliente_id }) : []
     }
 
     async cancelar(id: string, usuario: JwtPayLoad): Promise<IAgendamentoDetalhado> {
         const agendamento = await agendamentoRepository.getById(id)
-        if (!agendamento) {
-            throw new AppError("Agendamento não encontrado.", 404)
-        }
+        if (!agendamento) throw new AppError("Agendamento não encontrado.", 404)
 
         if (usuario.cargo === "cliente") {
             const cliente_id = await agendamentoRepository.getClienteIdPorUsuario(usuario.id)
@@ -185,79 +176,60 @@ class AgendamentoService {
             }
         }
 
-        if (!STATUS_CANCELAVEIS.includes(agendamento.status)) {
-            throw new AppError(`Este agendamento já está ${STATUS_LABEL[agendamento.status]}.`)
-        }
-
+        garantirEmAberto(agendamento.status)
         await agendamentoRepository.update(id, { status: "cancelado" })
-        return (await agendamentoRepository.getDetalhadoById(id))!
+        return detalhado(id)
     }
 
-    // Conclui o atendimento e gera a comanda (faturamento + comissão) na mesma transação
-    async concluir(
-        id: string,
-        metodo_pagamento: MetodoPagamento
-    ): Promise<{ agendamento: IAgendamentoDetalhado; comanda: IComanda }> {
+    async concluir(id: string, metodo_pagamento: MetodoPagamento) {
         if (!METODOS_PAGAMENTO.includes(metodo_pagamento)) {
             throw new AppError(`Método de pagamento inválido. Use: ${METODOS_PAGAMENTO.join(", ")}.`)
         }
 
         const comanda = await db.transaction(async (trx) => {
             const agendamento = await trx("agendamentos").where({ id }).forUpdate().first()
-            if (!agendamento) {
-                throw new AppError("Agendamento não encontrado.", 404)
-            }
-            if (!STATUS_CANCELAVEIS.includes(agendamento.status)) {
-                throw new AppError(`Este agendamento já está ${STATUS_LABEL[agendamento.status as StatusAgendamento]}.`)
-            }
+            if (!agendamento) throw new AppError("Agendamento não encontrado.", 404)
+            garantirEmAberto(agendamento.status)
 
             const [{ total }] = await trx("agendamento_servicos")
                 .where({ agendamento_id: id })
                 .sum<{ total: number | null }[]>("preco as total")
             const valorTotal = total ?? 0
-            const valorComissao = Math.round(valorTotal * COMISSAO_PERCENTUAL * 100) / 100
 
             await trx("agendamentos").where({ id }).update({ status: "concluido", atualizado_em: trx.fn.now() })
 
-            const [criada] = await trx("comandas")
+            const [criada] = await trx<IComanda>("comandas")
                 .insert({
                     agendamento_id: id,
                     cliente_id: agendamento.cliente_id,
                     profissional_id: agendamento.profissional_id,
                     valor_total: valorTotal,
-                    valor_comissao: valorComissao,
+                    valor_comissao: Math.round(valorTotal * COMISSAO_PERCENTUAL * 100) / 100,
                     metodo_pagamento,
                     status: "paga",
                 })
                 .returning("*")
-            return criada as IComanda
+            return criada
         })
 
-        const agendamento = (await agendamentoRepository.getDetalhadoById(id))!
-        return { agendamento, comanda }
+        return { agendamento: await detalhado(id), comanda }
     }
 
-    async getById(id: string): Promise<IAgendamento> {
-        const agendamento = await agendamentoRepository.getById(id)
-        if (!agendamento) {
-            throw new AppError("Agendamento não encontrado.", 404)
-        }
-        return agendamento
-    }
+    async update(id: string, { status, observacoes }: AtualizarAgendamento): Promise<IAgendamento> {
+        validarStatus(status)
+        const dados: AtualizarAgendamento = {}
+        if (status !== undefined) dados.status = status
+        if (observacoes !== undefined) dados.observacoes = String(observacoes)
+        exigirAlgumCampo(dados)
 
-    async update(id: string, dados: AtualizarAgendamento): Promise<IAgendamento> {
         const agendamento = await agendamentoRepository.update(id, dados)
-        if (!agendamento) {
-            throw new AppError("Agendamento não encontrado.", 404)
-        }
+        if (!agendamento) throw new AppError("Agendamento não encontrado.", 404)
         return agendamento
     }
 
     async delete(id: string): Promise<IAgendamento> {
         const agendamento = await agendamentoRepository.delete(id)
-        if (!agendamento) {
-            throw new AppError("Agendamento não encontrado.", 404)
-        }
+        if (!agendamento) throw new AppError("Agendamento não encontrado.", 404)
         return agendamento
     }
 }

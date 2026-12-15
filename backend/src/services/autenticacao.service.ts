@@ -1,59 +1,46 @@
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
-import { usuarioRepository } from "../repositories/usuario.repository"
-import { TipoUsuario } from "../types/user"
-import { AppError } from "../errors/app-error"
-import { garantirEmailLivre, hashSenha, normalizarEmail, validarSenha } from "./credenciais"
 import "dotenv/config"
+import { usuarioRepository } from "../repositories/usuario.repository"
+import { AppError } from "../errors/app-error"
+import { TipoUsuario } from "../types/user"
+import { garantirEmailLivre, hashSenha, normalizarEmail, validarSenha } from "./credenciais"
 
 export interface LoginData {
     email: string
     senha: string
 }
 
-export interface RegistroClienteData {
+export interface RegistroClienteData extends LoginData {
+    nome: string
+    telefone: string
+}
+
+interface UsuarioSessao {
+    id: string
     nome: string
     email: string
-    telefone: string
-    senha: string
+    cargo: TipoUsuario
 }
 
 export interface LoginResponse {
     token: string
-    user: {
-        id: string
-        nome: string
-        email: string
-        cargo: TipoUsuario
-    }
+    user: UsuarioSessao
 }
 
-function getJwtKey(): string {
+function gerarSessao({ id, nome, email, cargo }: UsuarioSessao): LoginResponse {
     const key = process.env.JWT_KEY
-    if (!key) {
-        throw new Error("JWT_KEY não configurado no .env.")
-    }
-    return key
-}
+    if (!key) throw new Error("JWT_KEY não configurado no .env.")
 
-function gerarSessao(usuario: LoginResponse["user"]): LoginResponse {
-    const user = {
-        id: usuario.id,
-        nome: usuario.nome,
-        email: usuario.email,
-        cargo: usuario.cargo,
-    }
-
-    const token = jwt.sign(user, getJwtKey(), { expiresIn: "8h" })
-
-    return { token, user }
+    const user = { id, nome, email, cargo }
+    return { token: jwt.sign(user, key, { expiresIn: "8h" }), user }
 }
 
 class AuthService {
     async login(dados: LoginData): Promise<LoginResponse> {
         const usuario = await usuarioRepository.getByEmail(normalizarEmail(dados.email))
 
-        if (!usuario || !(await bcrypt.compare(dados.senha, usuario.senha_hash))) {
+        if (!usuario || !(await bcrypt.compare(String(dados.senha), usuario.senha_hash))) {
             throw new AppError("E-mail ou senha incorretos.", 401)
         }
 
@@ -64,18 +51,16 @@ class AuthService {
         return gerarSessao(usuario)
     }
 
-    // Cadastro público: sempre cria o perfil "cliente", independente do que vier no body.
     async registrarCliente(dados: RegistroClienteData): Promise<LoginResponse> {
         validarSenha(dados.senha)
         const email = await garantirEmailLivre(dados.email)
-        const senha_hash = await hashSenha(dados.senha)
 
         const usuario = await usuarioRepository.createCliente({
-            nome: dados.nome.trim(),
+            nome: String(dados.nome).trim(),
             email,
-            senha_hash,
+            senha_hash: await hashSenha(dados.senha),
             cargo: "cliente",
-            telefone: dados.telefone.trim(),
+            telefone: String(dados.telefone).trim(),
         })
 
         return gerarSessao(usuario)
