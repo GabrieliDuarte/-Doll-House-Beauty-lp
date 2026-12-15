@@ -1,4 +1,6 @@
-export type MetodoPagamento = 'pix' | 'cartao_credito' | 'cartao_debito' | 'dinheiro'; //só pode recebr essas 4 strings
+import { METODOS_PAGAMENTO } from '../config/financeiro';
+
+export type MetodoPagamento = (typeof METODOS_PAGAMENTO)[number]; // só pode receber essas 4 strings
 export type StatusComanda = 'aberta' | 'paga' | 'cancelada';
 
 export interface IComanda {

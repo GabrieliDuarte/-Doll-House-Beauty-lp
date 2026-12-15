@@ -1,92 +1,133 @@
-import { Request, Response } from "express"
+import { Response } from "express"
 import { agendamentoService } from "../services/agendamento.service"
+import { AuthReq } from "../middleware/autenticacao"
+import { responderErro } from "../errors/responder-erro"
 
-const STATUS_VALIDOS = ["pendente", "confirmado", "concluido", "cancelado"]
+import { STATUS_AGENDAMENTO } from "../types/agendamento"
+
+const MENSAGEM_STATUS = `Status inválido. Use: ${STATUS_AGENDAMENTO.join(", ")}.`
+const statusValido = (status: unknown) => STATUS_AGENDAMENTO.includes(status as never)
 
 class AgendamentosController {
-  async create(req: Request, res: Response): Promise<Response> {
+  // GET /agendamentos/disponibilidade?profissional_id=&data=AAAA-MM-DD&duracao=60
+  async disponibilidade(req: AuthReq, res: Response): Promise<Response> {
     try {
-      const { cliente_id, profissional_id, servico_id, data_hora, status, observacoes } = req.body
+      const profissional_id = String(req.query.profissional_id ?? "")
+      const data = String(req.query.data ?? "")
+      const duracao = Math.min(Math.max(Number(req.query.duracao) || 30, 15), 600)
 
-      if (!cliente_id || !profissional_id || !servico_id || !data_hora) {
-        return res.status(400).json({
-          error: "cliente_id, profissional_id, servico_id e data_hora são obrigatórios.",
-        })
+      if (!profissional_id || !data) {
+        return res.status(400).json({ error: "profissional_id e data são obrigatórios." })
       }
 
-      if (status && !STATUS_VALIDOS.includes(status)) {
-        return res.status(400).json({
-          error: "Status inválido. Use: pendente, confirmado, concluido ou cancelado.",
-        })
-      }
-
-      const agendamento = await agendamentoService.create({
-        cliente_id,
-        profissional_id,
-        servico_id,
-        data_hora,
-        status,
-        observacoes,
-      })
-
-      return res.status(201).json(agendamento)
-    } catch (error: any) {
-      if (error?.code === "23503") {
-        return res.status(400).json({
-          error: "Cliente, profissional ou serviço informado não existe.",
-        })
-      }
-      console.error(error)
-      return res.status(500).json({ error: "Erro ao criar agendamento" })
+      const horarios = await agendamentoService.disponibilidade(profissional_id, data, duracao)
+      return res.status(200).json({ data, duracao, horarios })
+    } catch (error) {
+      return responderErro(res, error, "Erro ao consultar horários disponíveis")
     }
   }
 
-  async getAll(req: Request, res: Response): Promise<Response> {
+  // GET /agendamentos/meus — cliente logado
+  async meus(req: AuthReq, res: Response): Promise<Response> {
     try {
-      const agendamentos = await agendamentoService.getAll()
+      const agendamentos = await agendamentoService.listarDoUsuarioCliente(req.user!.id)
       return res.status(200).json(agendamentos)
     } catch (error) {
-      console.error(error)
-      return res.status(500).json({ error: "Erro ao buscar agendamentos" })
+      return responderErro(res, error, "Erro ao buscar seus agendamentos")
     }
   }
 
-  async update(req: Request, res: Response): Promise<Response> {
+  async create(req: AuthReq, res: Response): Promise<Response> {
     try {
-      const id = String(req.params.id)
-      const existente = await agendamentoService.getById(id)
+      const { cliente_id, profissional_id, servico_id, servico_ids, data_hora, status, observacoes } = req.body
 
-      if (!existente) {
-        return res.status(404).json({ error: "Agendamento não encontrado." })
-      }
+      // Aceita servico_ids (vários) ou servico_id (formato antigo, um só)
+      const ids: unknown = servico_ids ?? (servico_id ? [servico_id] : [])
 
-      if (req.body.status && !STATUS_VALIDOS.includes(req.body.status)) {
+      if (!profissional_id || !data_hora || !Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({
-          error: "Status inválido. Use: pendente, confirmado, concluido ou cancelado.",
+          error: "profissional_id, servico_ids e data_hora são obrigatórios.",
         })
       }
 
-      const atualizado = await agendamentoService.update(id, req.body)
-      return res.status(200).json(atualizado)
+      if (status && !statusValido(status)) {
+        return res.status(400).json({ error: MENSAGEM_STATUS })
+      }
+
+      const agendamento = await agendamentoService.create(
+        {
+          cliente_id,
+          profissional_id,
+          servico_ids: ids.map(String),
+          data_hora,
+          // Cliente não escolhe o status do próprio agendamento
+          status: req.user!.cargo === "cliente" ? undefined : status,
+          observacoes,
+        },
+        req.user!
+      )
+
+      return res.status(201).json(agendamento)
     } catch (error) {
-      console.error(error)
-      return res.status(500).json({ error: "Erro ao atualizar agendamento" })
+      return responderErro(res, error, "Erro ao criar agendamento")
     }
   }
 
-  async delete(req: Request, res: Response): Promise<Response> {
+  // GET /agendamentos?profissional_id=&de=&ate= — equipe
+  async getAll(req: AuthReq, res: Response): Promise<Response> {
     try {
-      const id = String(req.params.id)
-      const deletado = await agendamentoService.delete(id)
+      const { profissional_id, de, ate } = req.query
+      const agendamentos = await agendamentoService.listar({
+        profissional_id: profissional_id ? String(profissional_id) : undefined,
+        de: de ? new Date(String(de)) : undefined,
+        ate: ate ? new Date(String(ate)) : undefined,
+      })
+      return res.status(200).json(agendamentos)
+    } catch (error) {
+      return responderErro(res, error, "Erro ao buscar agendamentos")
+    }
+  }
 
-      if (!deletado) {
-        return res.status(404).json({ error: "Agendamento não encontrado." })
+  // PATCH /agendamentos/:id/cancelar — cliente (só os próprios) ou equipe
+  async cancelar(req: AuthReq, res: Response): Promise<Response> {
+    try {
+      const agendamento = await agendamentoService.cancelar(String(req.params.id), req.user!)
+      return res.status(200).json(agendamento)
+    } catch (error) {
+      return responderErro(res, error, "Erro ao cancelar agendamento")
+    }
+  }
+
+  // PATCH /agendamentos/:id/concluir — equipe; body: { metodo_pagamento }
+  async concluir(req: AuthReq, res: Response): Promise<Response> {
+    try {
+      const resultado = await agendamentoService.concluir(String(req.params.id), req.body?.metodo_pagamento)
+      return res.status(200).json(resultado)
+    } catch (error) {
+      return responderErro(res, error, "Erro ao concluir agendamento")
+    }
+  }
+
+  async update(req: AuthReq, res: Response): Promise<Response> {
+    try {
+      if (req.body.status && !statusValido(req.body.status)) {
+        return res.status(400).json({ error: MENSAGEM_STATUS })
       }
 
+      // update ... returning já devolve 404 se o agendamento não existir
+      const atualizado = await agendamentoService.update(String(req.params.id), req.body)
+      return res.status(200).json(atualizado)
+    } catch (error) {
+      return responderErro(res, error, "Erro ao atualizar agendamento")
+    }
+  }
+
+  async delete(req: AuthReq, res: Response): Promise<Response> {
+    try {
+      await agendamentoService.delete(String(req.params.id))
       return res.status(204).send()
     } catch (error) {
-      console.error(error)
-      return res.status(500).json({ error: "Erro ao deletar agendamento" })
+      return responderErro(res, error, "Erro ao deletar agendamento")
     }
   }
 }

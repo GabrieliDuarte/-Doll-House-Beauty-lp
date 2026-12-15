@@ -19,7 +19,7 @@ export function Navbar() {
 
         <div className="flex items-center gap-6">
           <Botao variante="secundario" href="http://localhost:5173/login">
-            Administração
+            Agendar
           </Botao>
         </div>
       </div>

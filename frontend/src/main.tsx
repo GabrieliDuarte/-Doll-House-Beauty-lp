@@ -6,7 +6,8 @@ import "./index.css"
 import { AuthProvider } from "./features/auth";
 import { AppRoutes } from "./routes";
 
-const queryClient = new QueryClient();
+// Evita buscar de novo os mesmos dados a cada troca de tela (30 s)
+const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 30_000 } } });
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

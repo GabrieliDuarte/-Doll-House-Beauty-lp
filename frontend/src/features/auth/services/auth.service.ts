@@ -1,20 +1,23 @@
 import { api } from "../../../lib/api";
-import type { LoginCredentials, Session } from "../types/auth.types";
+import type { AuthResponse, LoginCredentials, RegisterData, Session } from "../types/auth.types";
+
+function toSession({ token, user }: AuthResponse): Session {
+  return {
+    token,
+    id: user.id,
+    nome: user.nome,
+    email: user.email,
+    cargo: user.cargo,
+  };
+}
 
 export async function login(credentials: LoginCredentials): Promise<Session> {
-  const response = await api.post("/auth/login", {
-    email: credentials.email,
-    senha: credentials.senha,
-  });
+  const { data } = await api.post<AuthResponse>("/auth/login", credentials);
+  return toSession(data);
+}
 
-  const data = response.data;
-  const userObj = data.user || data.usuario || data;
-
-  return {
-    token: data.token,
-    nome: userObj.nome || "",
-    email: userObj.email || credentials.email,
-    cargo: userObj.cargo || "",
-    id_cargo: userObj.id_cargo || userObj.cargo || "",
-  };
+// Cadastro público: o back-end sempre cria o perfil "cliente"
+export async function register(dados: RegisterData): Promise<Session> {
+  const { data } = await api.post<AuthResponse>("/auth/register", dados);
+  return toSession(data);
 }

@@ -1,10 +1,20 @@
 import bcrypt from "bcrypt"
 import jwt from "jsonwebtoken"
 import { usuarioRepository } from "../repositories/usuario.repository"
+import { TipoUsuario } from "../types/user"
+import { AppError } from "../errors/app-error"
+import { garantirEmailLivre, hashSenha, normalizarEmail, validarSenha } from "./credenciais"
 import "dotenv/config"
 
 export interface LoginData {
     email: string
+    senha: string
+}
+
+export interface RegistroClienteData {
+    nome: string
+    email: string
+    telefone: string
     senha: string
 }
 
@@ -14,7 +24,7 @@ export interface LoginResponse {
         id: string
         nome: string
         email: string
-        cargo: string
+        cargo: TipoUsuario
     }
 }
 
@@ -26,42 +36,49 @@ function getJwtKey(): string {
     return key
 }
 
+function gerarSessao(usuario: LoginResponse["user"]): LoginResponse {
+    const user = {
+        id: usuario.id,
+        nome: usuario.nome,
+        email: usuario.email,
+        cargo: usuario.cargo,
+    }
+
+    const token = jwt.sign(user, getJwtKey(), { expiresIn: "8h" })
+
+    return { token, user }
+}
+
 class AuthService {
     async login(dados: LoginData): Promise<LoginResponse> {
-        const usuario = await usuarioRepository.getByEmail(dados.email)
+        const usuario = await usuarioRepository.getByEmail(normalizarEmail(dados.email))
 
-        if (!usuario) {
-            throw new Error("E-mail ou senha incorretos.")
+        if (!usuario || !(await bcrypt.compare(dados.senha, usuario.senha_hash))) {
+            throw new AppError("E-mail ou senha incorretos.", 401)
         }
 
-        const senhaValida = await bcrypt.compare(dados.senha, usuario.senha_hash)
-
-        if (!senhaValida) {
-            throw new Error("E-mail ou senha incorretos.")
+        if (usuario.ativo === false) {
+            throw new AppError("Usuário inativo. Procure a recepção do salão.", 401)
         }
 
-        const secret = getJwtKey()
+        return gerarSessao(usuario)
+    }
 
-        const token = jwt.sign(
-            {
-                id: usuario.id,
-                nome: usuario.nome,
-                email: usuario.email,
-                cargo: usuario.cargo,
-            },
-            secret,
-            { expiresIn: "8h" }
-        )
+    // Cadastro público: sempre cria o perfil "cliente", independente do que vier no body.
+    async registrarCliente(dados: RegistroClienteData): Promise<LoginResponse> {
+        validarSenha(dados.senha)
+        const email = await garantirEmailLivre(dados.email)
+        const senha_hash = await hashSenha(dados.senha)
 
-        return {
-            token,
-            user: {
-                id: usuario.id,
-                nome: usuario.nome,
-                email: usuario.email,
-                cargo: usuario.cargo,
-            },
-        }
+        const usuario = await usuarioRepository.createCliente({
+            nome: dados.nome.trim(),
+            email,
+            senha_hash,
+            cargo: "cliente",
+            telefone: dados.telefone.trim(),
+        })
+
+        return gerarSessao(usuario)
     }
 }
 

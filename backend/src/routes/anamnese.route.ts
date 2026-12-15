@@ -1,11 +1,11 @@
 import { Router } from "express"
 import { anamnesesController } from "../controllers/anamnese.controller"
-import { ensureAuth } from "../middleware/autenticacao"
 
 export const anamnesesRoutes = Router()
+// Montado em server.ts já com ensureAuth + equipe
 
-anamnesesRoutes.get("/", ensureAuth, anamnesesController.getAll)
-anamnesesRoutes.get("/cliente/:cliente_id", ensureAuth, anamnesesController.getByCliente)
-anamnesesRoutes.post("/", ensureAuth, anamnesesController.create)
-anamnesesRoutes.put("/:id", ensureAuth, anamnesesController.update)
-anamnesesRoutes.delete("/:id", ensureAuth, anamnesesController.delete)
+anamnesesRoutes.get("/", anamnesesController.getAll)
+anamnesesRoutes.get("/cliente/:cliente_id", anamnesesController.getByCliente)
+anamnesesRoutes.post("/", anamnesesController.create)
+anamnesesRoutes.put("/:id", anamnesesController.update)
+anamnesesRoutes.delete("/:id", anamnesesController.delete)

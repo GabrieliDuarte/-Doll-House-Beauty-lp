@@ -1,7 +1,9 @@
 import { Request, Response } from "express"
 import { comandaService } from "../services/comanda.service"
 
-const METODOS_VALIDOS = ["pix", "cartao_credito", "cartao_debito", "dinheiro"]
+import { METODOS_PAGAMENTO } from "../config/financeiro"
+
+const METODOS_VALIDOS: readonly string[] = METODOS_PAGAMENTO
 const STATUS_VALIDOS = ["aberta", "paga", "cancelada"]
 
 class ComandasController {

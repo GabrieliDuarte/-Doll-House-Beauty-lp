@@ -95,9 +95,18 @@ PGUSER=seu user
 PGPASSWORD=sua senha
 PGDATABASE=seu database
 ```
-4. Execute o script SQL de criação das tabelas no seu banco PostgreSQL (utilizando uma ferramenta como DBeaver ou pgAdmin).
+4. Execute o script SQL de criação das tabelas (`backend/src/database/Banco.sql`) no seu banco PostgreSQL (utilizando uma ferramenta como DBeaver ou pgAdmin).
 
-5. Inicie o servidor em modo de desenvolvimento:
+5. Aplique as migrations (seguras para rodar mais de uma vez) e crie o administrador inicial:
+```
+npm run db:migrate
+npm run db:seed
+npm run db:seed:demo   # opcional: procedimentos e 2 especialistas de exemplo
+```
+> O admin é criado com `ADMIN_EMAIL` / `ADMIN_SENHA` do `.env` (padrão: `admin@dollhouse.com` / `admin123`).
+> O cadastro público (`/register`) cria apenas contas de **cliente**; profissionais e recepcionistas são cadastrados pelo admin.
+
+6. Inicie o servidor em modo de desenvolvimento:
 ```
 npm run dev
 ```

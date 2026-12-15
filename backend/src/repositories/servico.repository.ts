@@ -1,7 +1,7 @@
 import { db } from "../database/knex.js"
 import { IServico } from "../types/servico.js"
 
-export type CriarServico = Omit<IServico, "id" | "criado_em" | "atualizado_em">
+export type CriarServico = Omit<IServico, "id" | "criado_em" | "atualizado_em" | "ativo"> & { ativo?: boolean }
 
 class ServicoRepository {
     async getAll(): Promise<IServico[]> {

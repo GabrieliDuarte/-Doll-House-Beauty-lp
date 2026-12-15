@@ -7,6 +7,7 @@ export interface IItemEstoque {
   quantidade: number;
   quantidade_minima: number;
   preco_unitario: number;
+  ativo: boolean;
   criado_em: Date;
   atualizado_em: Date;
 }
@@ -17,6 +18,7 @@ export interface CreateEstoqueRepoDTO {
   quantidade?: number
   quantidade_minima?: number
   preco_unitario: number
+  ativo?: boolean
 }
 
 export interface UpdateEstoqueRepoDTO {
@@ -25,4 +27,5 @@ export interface UpdateEstoqueRepoDTO {
   quantidade?: number
   quantidade_minima?: number
   preco_unitario?: number
+  ativo?: boolean
 }

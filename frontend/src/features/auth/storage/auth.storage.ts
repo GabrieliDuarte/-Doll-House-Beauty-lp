@@ -1,27 +1,45 @@
-export const authStorage = {
-  getToken(): string | null {
-    return localStorage.getItem("dollhouse_token");
-  },
-  setToken(token: string): void {
-    localStorage.setItem("dollhouse_token", token);
-  },
-  removeToken(): void {
-    localStorage.removeItem("dollhouse_token");
-  },
-};
+import type { Session } from "../types/auth.types";
 
-export function readSession() {
-  const token = localStorage.getItem("dollhouse_token");
-  if (!token) return null;
-  return { token, user: { name: "Admin" } };
-}
+const SESSION_KEY = "dollhouse_session";
+const LEGADO_TOKEN_KEY = "dollhouse_token"; // versões antigas guardavam o token separado
 
-export function saveSession(session: any) {
-  if (session?.token) {
-    localStorage.setItem("dollhouse_token", session.token);
+// Lê o "exp" do JWT (sem validar assinatura — isso é papel do back-end)
+function isTokenExpired(token: string): boolean {
+  try {
+    const payload = token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const { exp } = JSON.parse(atob(payload));
+    return typeof exp === "number" && exp * 1000 <= Date.now();
+  } catch {
+    return true;
   }
 }
 
-export function clearSession() {
-  localStorage.removeItem("dollhouse_token");
+export function readSession(): Session | null {
+  const raw = localStorage.getItem(SESSION_KEY);
+  if (!raw) return null;
+
+  try {
+    const session = JSON.parse(raw) as Session;
+    if (!session?.token || !session?.cargo || isTokenExpired(session.token)) {
+      clearSession();
+      return null;
+    }
+    return session;
+  } catch {
+    clearSession();
+    return null;
+  }
+}
+
+export function getToken(): string | null {
+  return readSession()?.token ?? null;
+}
+
+export function saveSession(session: Session): void {
+  localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+}
+
+export function clearSession(): void {
+  localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(LEGADO_TOKEN_KEY);
 }

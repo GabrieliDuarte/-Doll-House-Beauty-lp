@@ -1,4 +1,7 @@
-export type TipoUsuario = 'admin' | 'recepcionista' | 'profissional';
+export type TipoUsuario = 'admin' | 'recepcionista' | 'profissional' | 'cliente';
+
+// Perfis da equipe interna (acessam o painel /dashboard)
+export const CARGOS_EQUIPE: TipoUsuario[] = ['admin', 'recepcionista', 'profissional'];
 
 export interface IUsuario { //I de interface
   id: string;
@@ -7,6 +10,7 @@ export interface IUsuario { //I de interface
   senha_hash: string;
   cargo: TipoUsuario;
   telefone?: string;
+  ativo: boolean;
   criado_em: Date;
   atualizado_em: Date;
 }

@@ -9,7 +9,9 @@ import { estoqueRoutes } from "./routes/estoque.route"
 import { agendamentosRoutes } from "./routes/agendamento.route"
 import { anamnesesRoutes } from "./routes/anamnese.route"
 import { comandasRoutes } from "./routes/comanda.route"
-import { ensureAuth } from "./middleware/autenticacao"
+import { dashboardRoutes } from "./routes/dashboard.route"
+import { ensureAuth, ensureRole } from "./middleware/autenticacao"
+import { CARGOS_EQUIPE } from "./types/user"
 
 const app = express()
 const port = process.env.PORT || 5000
@@ -25,13 +27,16 @@ app.get("/", (_req, res) => {
 app.use("/auth", authRoutes)
 app.use("/usuarios", usuariosRoutes)
 
-// Rotas Protegidas 
-app.use("/clientes", ensureAuth, clientesRouter)
-app.use("/servicos", servicosRoutes)
-app.use("/estoque", ensureAuth, estoqueRoutes)
-app.use("/agendamentos", ensureAuth, agendamentosRoutes)
-app.use("/anamneses", ensureAuth, anamnesesRoutes)
-app.use("/comandas", ensureAuth, comandasRoutes)
+// Rotas Protegidas
+const somenteEquipe = [ensureAuth, ensureRole(...CARGOS_EQUIPE)]
+
+app.use("/clientes", ...somenteEquipe, clientesRouter)
+app.use("/servicos", servicosRoutes) // GET público; escrita só admin (ver servico.route.ts)
+app.use("/estoque", ...somenteEquipe, estoqueRoutes)
+app.use("/agendamentos", agendamentosRoutes) // permissões por rota (ver agendamento.route.ts)
+app.use("/anamneses", ...somenteEquipe, anamnesesRoutes)
+app.use("/comandas", ...somenteEquipe, comandasRoutes)
+app.use("/dashboard", ...somenteEquipe, dashboardRoutes)
 
 app.listen(port, () => {
     console.log(`API RODANDO EM http://localhost:${port}`)

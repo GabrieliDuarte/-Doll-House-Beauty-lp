@@ -1,5 +1,6 @@
 export interface ICliente {
   id: string;
+  usuario_id?: string | null;
   nome: string;
   email?: string;
   telefone: string;

@@ -1,10 +1,10 @@
 import { Router } from "express"
 import { comandasController } from "../controllers/comanda.controller"
-import { ensureAuth } from "../middleware/autenticacao"
 
 export const comandasRoutes = Router()
+// Montado em server.ts já com ensureAuth + equipe
 
-comandasRoutes.get("/", ensureAuth, comandasController.getAll)
-comandasRoutes.post("/", ensureAuth, comandasController.create)
-comandasRoutes.put("/:id", ensureAuth, comandasController.update)
-comandasRoutes.delete("/:id", ensureAuth, comandasController.delete)
+comandasRoutes.get("/", comandasController.getAll)
+comandasRoutes.post("/", comandasController.create)
+comandasRoutes.put("/:id", comandasController.update)
+comandasRoutes.delete("/:id", comandasController.delete)

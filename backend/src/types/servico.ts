@@ -4,6 +4,7 @@ export interface IServico {
   descricao?: string;
   preco: number;
   duracao_minutos: number;
+  ativo: boolean;
   criado_em: Date;
   atualizado_em: Date;
 }

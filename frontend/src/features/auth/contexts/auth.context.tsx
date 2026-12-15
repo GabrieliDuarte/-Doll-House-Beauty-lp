@@ -1,53 +1,30 @@
 import { createContext, useContext, useState } from "react";
 import type { ReactNode } from "react";
-import type { Session, AuthContextData, LoginCredentials } from "../types/auth.types";
+import { useQueryClient } from "@tanstack/react-query";
+import type { Session, AuthContextData } from "../types/auth.types";
 import { readSession, saveSession, clearSession } from "../storage/auth.storage";
-import { login as loginService } from "../services/auth.service";
 
 const AuthContext = createContext<AuthContextData | undefined>(undefined);
 
-function getInitialSession(): Session | null {
-  try {
-    const savedSession = readSession();
-    return savedSession ? (savedSession as unknown as Session) : null;
-  } catch {
-    return null;
-  }
-}
-
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [session, setSession] = useState<Session | null>(() => getInitialSession());
+  const queryClient = useQueryClient();
+  const [session, setSession] = useState<Session | null>(() => readSession());
 
   function handleLoginSuccess(newSession: Session) {
     saveSession(newSession);
     setSession(newSession);
   }
 
-  async function signIn(credentials: LoginCredentials) {
-    const responseSession = await loginService(credentials);
-    handleLoginSuccess(responseSession);
-  }
-
   function signOut() {
     clearSession();
     setSession(null);
+    queryClient.clear(); // evita que dados do usuário anterior apareçam para o próximo
   }
 
-  return (
-    <AuthContext.Provider
-      value={{
-        session,
-        isAuthenticated: !!session,
-        signIn,
-        signOut,
-        handleLoginSuccess,
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ session, signOut, handleLoginSuccess }}>{children}</AuthContext.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const context = useContext(AuthContext);
   if (!context) {
